@@ -1167,6 +1167,15 @@ static bool update_transition_efer(struct vcpu_vmx *vmx)
 		else
 			clear_atomic_switch_msr(vmx, MSR_EFER);
 
+		/*
+		 * Ensure the user-return tracking is consistent with respect
+		 * to the value that will be loaded on VM-Exit.  Note, simply
+		 * updating the cached "curr" isn't sufficient, as there is no
+		 * guarantee that a VM-Exit will actually occur!
+		 */
+		preempt_disable();
+		WARN_ON_ONCE(kvm_set_user_return_msr(i, kvm_host.efer, -1ull));
+		preempt_enable();
 		return false;
 	}
 
