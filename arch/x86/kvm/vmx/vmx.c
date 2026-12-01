@@ -1141,23 +1141,10 @@ static bool update_transition_efer(struct vcpu_vmx *vmx)
 		guest_efer &= ~EFER_LME;
 
 	/*
-	 * LMA and LME handled by hardware; SCE meaningless outside long mode.
+	 * Context switch EFER via the VMCS if "load IA32_EFER" is supported,
+	 * as using the VMCS is faster than manually doing WRMSRs.
 	 */
-	ignore_bits |= EFER_SCE;
-#ifdef CONFIG_X86_64
-	ignore_bits |= EFER_LMA | EFER_LME;
-	/* SCE is meaningful only in long mode on Intel */
-	if (guest_efer & EFER_LMA)
-		ignore_bits &= ~(u64)EFER_SCE;
-#endif
-
-	/*
-	 * On EPT, we can't emulate NX, so we must switch EFER atomically.
-	 * On CPUs that support "load IA32_EFER", always switch EFER
-	 * atomically, since it's faster than switching it manually.
-	 */
-	if (cpu_has_load_ia32_efer() ||
-	    (enable_ept && ((vmx->vcpu.arch.efer ^ kvm_host.efer) & EFER_NX))) {
+	if (cpu_has_load_ia32_efer()) {
 		if (guest_efer != kvm_host.efer)
 			add_atomic_switch_msr(vmx, MSR_EFER, guest_efer, kvm_host.efer);
 		else
@@ -1169,7 +1156,32 @@ static bool update_transition_efer(struct vcpu_vmx *vmx)
 	if (i < 0)
 		return false;
 
+	/*
+	 * Switch EFER atomically via the MSR load lists if EPT is enabled and
+	 * NX needs to be toggled.  KVM can't emulate EFER.NX when using EPT,
+	 * and KVM absolutely must not toggle EFER.NX while the host is active.
+	 */
+	if (enable_ept && ((vmx->vcpu.arch.efer ^ kvm_host.efer) & EFER_NX)) {
+		if (guest_efer != kvm_host.efer)
+			add_atomic_switch_msr(vmx, MSR_EFER, guest_efer, kvm_host.efer);
+		else
+			clear_atomic_switch_msr(vmx, MSR_EFER);
+
+		return false;
+	}
+
 	clear_atomic_switch_msr(vmx, MSR_EFER);
+
+	/*
+	 * LMA and LME handled by hardware; SCE meaningless outside long mode.
+	 */
+	ignore_bits |= EFER_SCE;
+#ifdef CONFIG_X86_64
+	ignore_bits |= EFER_LMA | EFER_LME;
+	/* SCE is meaningful only in long mode on Intel */
+	if (guest_efer & EFER_LMA)
+		ignore_bits &= ~(u64)EFER_SCE;
+#endif
 
 	guest_efer &= ~ignore_bits;
 	guest_efer |= kvm_host.efer & ignore_bits;
