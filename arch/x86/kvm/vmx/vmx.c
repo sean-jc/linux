@@ -7893,11 +7893,10 @@ static __init u64 vmx_get_perf_capabilities(void)
 	u64 perf_cap = PERF_CAP_FW_WRITES;
 	u64 host_perf_cap = 0;
 
-	if (!enable_pmu)
+	if (!enable_pmu || !kvm_cpu_cap_has(X86_FEATURE_PDCM))
 		return 0;
 
-	if (boot_cpu_has(X86_FEATURE_PDCM))
-		rdmsrq(MSR_IA32_PERF_CAPABILITIES, host_perf_cap);
+	rdmsrq(MSR_IA32_PERF_CAPABILITIES, host_perf_cap);
 
 	if (!cpu_feature_enabled(X86_FEATURE_ARCH_LBR) &&
 	    !enable_mediated_pmu) {
