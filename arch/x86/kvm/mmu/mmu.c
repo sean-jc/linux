@@ -6313,16 +6313,16 @@ int kvm_mmu_load(struct kvm_vcpu *vcpu)
 
 	r = mmu_topup_memory_caches(vcpu, !vcpu->arch.mmu->root_role.direct);
 	if (r)
-		goto out;
+		return r;
 	r = mmu_alloc_special_roots(vcpu);
 	if (r)
-		goto out;
+		return r;
 	if (vcpu->arch.mmu->root_role.direct)
 		r = mmu_alloc_direct_roots(vcpu);
 	else
 		r = mmu_alloc_shadow_roots(vcpu);
 	if (r)
-		goto out;
+		return r;
 
 	kvm_mmu_sync_roots(vcpu);
 
@@ -6336,8 +6336,7 @@ int kvm_mmu_load(struct kvm_vcpu *vcpu)
 	 * flush when freeing a root (see kvm_tdp_mmu_put_root()).
 	 */
 	kvm_x86_call(flush_tlb_current)(vcpu);
-out:
-	return r;
+	return 0;
 }
 
 void kvm_mmu_unload(struct kvm_vcpu *vcpu)
