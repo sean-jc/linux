@@ -6952,10 +6952,10 @@ void vmx_set_apic_access_page_addr(struct kvm_vcpu *vcpu)
 	/*
 	 * Do not pin the APIC access page in memory so that it can be freely
 	 * migrated, the MMU notifier will call us again if it is migrated or
-	 * swapped out.  KVM backs the memslot with anonymous memory, the pfn
-	 * should always point at a refcounted page (if the pfn is valid).
+	 * swapped out.  As above, userspace can muck with the VMA; don't WARN
+	 * if the pfn doesn't point at a refcounted page.
 	 */
-	if (!WARN_ON_ONCE(!refcounted_page))
+	if (refcounted_page)
 		kvm_release_page_clean(refcounted_page);
 
 	/*
