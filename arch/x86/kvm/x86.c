@@ -9553,6 +9553,14 @@ void kvm_arch_vcpu_destroy(struct kvm_vcpu *vcpu)
 {
 	int idx, cpu;
 
+	/*
+	 * If IPI virtualization is enabled and the VM is live, force all vCPUs
+	 * to exit before freeing state to ensure hardware doesn't write to the
+	 * vCPU's local APIC (AVIC) or PID (APICv) after its been freed.
+	 */
+	if (enable_ipiv && refcount_read(&vcpu->kvm->users_count))
+		kvm_make_all_cpus_request(vcpu->kvm, KVM_REQ_OUTSIDE_GUEST_MODE);
+
 	kvm_clear_async_pf_completion_queue(vcpu);
 	kvm_mmu_unload(vcpu);
 
