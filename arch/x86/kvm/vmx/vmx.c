@@ -1137,6 +1137,9 @@ static bool update_transition_efer(struct vcpu_vmx *vmx)
 	if (!enable_ept)
 		guest_efer |= EFER_NX;
 
+	if (!(guest_efer & EFER_LMA))
+		guest_efer &= ~EFER_LME;
+
 	/*
 	 * LMA and LME handled by hardware; SCE meaningless outside long mode.
 	 */
@@ -1155,8 +1158,6 @@ static bool update_transition_efer(struct vcpu_vmx *vmx)
 	 */
 	if (cpu_has_load_ia32_efer() ||
 	    (enable_ept && ((vmx->vcpu.arch.efer ^ kvm_host.efer) & EFER_NX))) {
-		if (!(guest_efer & EFER_LMA))
-			guest_efer &= ~EFER_LME;
 		if (guest_efer != kvm_host.efer)
 			add_atomic_switch_msr(vmx, MSR_EFER, guest_efer, kvm_host.efer);
 		else
