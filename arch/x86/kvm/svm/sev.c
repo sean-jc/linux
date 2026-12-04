@@ -4621,7 +4621,8 @@ int sev_handle_vmgexit(struct kvm_vcpu *vcpu)
 
 	switch (control->exit_code) {
 	case SVM_EXIT_IOIO:
-		if (!((control->exit_info_1 & SVM_IOIO_SIZE_MASK) >> SVM_IOIO_SIZE_SHIFT))
+		if (!(control->exit_info_1 & SVM_IOIO_SIZE_MASK) ||
+		    !(is_power_of_2(control->exit_info_1 & SVM_IOIO_SIZE_MASK)))
 			return 1;
 
 		fallthrough;
