@@ -315,11 +315,6 @@ e_put_cg:
 	return ret;
 }
 
-static unsigned int sev_get_asid(struct kvm *kvm)
-{
-	return to_kvm_sev_info(kvm)->asid;
-}
-
 static void sev_clear_asid_vcpu_tracking(unsigned int asid)
 {
 	struct svm_cpu_data *sd;
