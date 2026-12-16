@@ -2076,6 +2076,7 @@ static void record_steal_time(struct kvm_vcpu *vcpu)
 	struct kvm_steal_time __user *st;
 	struct kvm_memslots *slots;
 	gpa_t gpa = vcpu->arch.st.msr_val & KVM_STEAL_VALID_BITS;
+	bool do_pv_tlb_flush = false;
 	u64 steal;
 	u32 version;
 
@@ -2131,8 +2132,7 @@ static void record_steal_time(struct kvm_vcpu *vcpu)
 
 		trace_kvm_pv_tlb_flush(vcpu->vcpu_id,
 				       st_preempted & KVM_VCPU_FLUSH_TLB);
-		if (st_preempted & KVM_VCPU_FLUSH_TLB)
-			kvm_vcpu_flush_tlb_guest(vcpu, true);
+		do_pv_tlb_flush = !!(st_preempted & KVM_VCPU_FLUSH_TLB);
 
 		if (!user_access_begin(st, sizeof(*st)))
 			goto dirty;
@@ -2166,6 +2166,9 @@ static void record_steal_time(struct kvm_vcpu *vcpu)
 	user_access_end();
  dirty:
 	mark_page_dirty_in_slot(vcpu->kvm, ghc->memslot, gpa_to_gfn(ghc->gpa));
+
+	if (do_pv_tlb_flush)
+		kvm_vcpu_flush_tlb_guest(vcpu, true);
 }
 
 static inline bool kvm_can_mwait_in_guest(void)
