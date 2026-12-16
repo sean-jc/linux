@@ -2135,18 +2135,24 @@ static void sev_migrate_from(struct kvm *dst_kvm, struct kvm *src_kvm)
 	sev_clear_asid_vcpu_tracking(dst->asid);
 }
 
-static int sev_check_source_vcpus(struct kvm *dst, struct kvm *src)
+static int sev_move_enc_context_check_vcpus(struct kvm *dst, struct kvm *src)
 {
-	struct kvm_vcpu *src_vcpu;
+	struct kvm_vcpu *src_vcpu, *dst_vcpu;
+	bool is_sev_es = sev_es_guest(src);
 	unsigned long i;
 
-	if (!sev_es_guest(src))
-		return 0;
-
-	if (atomic_read(&src->online_vcpus) != atomic_read(&dst->online_vcpus))
+	if (is_sev_es &&
+	    atomic_read(&src->online_vcpus) != atomic_read(&dst->online_vcpus))
 		return -EINVAL;
 
-	kvm_for_each_vcpu(i, src_vcpu, src) {
+	kvm_for_each_vcpu(i, dst_vcpu, dst) {
+		if (is_guest_mode(dst_vcpu))
+			return -EINVAL;
+
+		if (!is_sev_es)
+			continue;
+
+		src_vcpu = kvm_get_vcpu(src, i);
 		if (!src_vcpu->arch.guest_state_protected)
 			return -EINVAL;
 	}
@@ -2199,7 +2205,7 @@ int sev_vm_move_enc_context_from(struct kvm *kvm, unsigned int source_fd)
 	if (ret)
 		goto out_dst_vcpu;
 
-	ret = sev_check_source_vcpus(kvm, source_kvm);
+	ret = sev_move_enc_context_check_vcpus(kvm, source_kvm);
 	if (ret)
 		goto out_source_vcpu;
 
@@ -4904,6 +4910,8 @@ static void sev_es_init_vmcb(struct vcpu_svm *svm, bool init_event)
 void sev_init_vmcb(struct vcpu_svm *svm, bool init_event)
 {
 	struct kvm_vcpu *vcpu = &svm->vcpu;
+
+	KVM_BUG_ON(svm->vmcb != svm->vmcb01.ptr, vcpu->kvm);
 
 	svm->vmcb->control.misc_ctl |= SVM_MISC_ENABLE_SEV;
 	clr_exception_intercept(svm, UD_VECTOR);
